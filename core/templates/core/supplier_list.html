@@ -1,0 +1,33 @@
+{% extends 'core/base.html' %}
+{% block content %}
+
+<h2>Поставщики</h2>
+
+<p><a href="{% url 'supplier_add' %}">Добавить поставщика</a></p>
+
+<table border="1" cellpadding="5" cellspacing="0">
+    <thead>
+        <tr bgcolor="#f0f0f0">
+            <th>ID</th>
+            <th>Название</th>
+            <th>Email</th>
+            <th>Телефон</th>
+            <th>Рейтинг</th>
+            <th>Дата договора</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for supplier in suppliers %}
+        <tr>
+            <td>{{ supplier.id }}</td>
+            <td>{{ supplier.name }}</td>
+            <td>{{ supplier.email }}</td>
+            <td>{{ supplier.phone }}</td>
+            <td>{{ supplier.rating }}</td>
+            <td>{{ supplier.contract_date }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}

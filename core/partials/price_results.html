@@ -1,0 +1,23 @@
+{% if products_by_price %}
+    <h4>Результат поиска (товары от {{ min_price_val }} до {{ max_price_val }} руб.):</h4>
+    <table border="1" cellpadding="5" cellspacing="0">
+        <thead>
+            <tr bgcolor="#f0f0f0">
+                <th>Товар</th>
+                <th>Поставщик</th>
+                <th>Цена</th>
+              </tr>
+        </thead>
+        <tbody>
+        {% for product in products_by_price %}
+            <tr>
+                <td>{{ product.name }}</td>
+                <td>{{ product.supplier.name }}</td>
+                <td>{{ product.price|floatformat:2 }} руб.</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+{% else %}
+    <p>Товары не найдены.</p>
+{% endif %}

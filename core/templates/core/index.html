@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>CRM Система управления поставками</title>
+</head>
+<body>
+
+<h1 align="center">CRM Система управления поставками</h1>
+
+<hr>
+
+<!-- ======================= ТАБЛИЦА 1: ПОСТАВЩИКИ ======================= -->
+<h2>1. Поставщики</h2>
+
+<!-- Форма добавления поставщика -->
+<!-- Форма добавления поставщика -->
+<h3>Добавить поставщика</h3>
+<form method="post" action="/suppliers/add/" onsubmit="submitForm(event, this)">
+    <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+    <table border="0">
+        <tr><th>Название:</th><td><input type="text" name="name" required></td></tr>
+        <tr><th>Email:</th><td><input type="email" name="email" required></td></tr>
+        <tr><th>Сайт:</th><td><input type="url" name="website"></td></tr>
+        <tr><th>Контактное лицо:</th><td><input type="text" name="contact_person" required></td></tr>
+        <tr><th>Телефон:</th><td><input type="text" name="phone" required></td></tr>
+        <tr><th>Адрес:</th><td><textarea name="address" rows="2" cols="30" required></textarea></td></tr>
+        <tr><th>Рейтинг (0-100):</th><td><input type="number" name="rating" value="50"></td></tr>
+        <tr><th>Дата договора:</th><td><input type="date" name="contract_date" required></td></tr>
+        <tr><td></td><td><input type="submit" value="Добавить поставщика"></td></tr>
+    </table>
+</form>
+
+<!-- Таблица поставщиков -->
+<table border="1" cellpadding="5" cellspacing="0">
+    <thead>
+        <tr bgcolor="#f0f0f0">
+            <th>ID</th><th>Название</th><th>Email</th><th>Сайт</th>
+            <th>Контактное лицо</th><th>Телефон</th><th>Адрес</th>
+            <th>Рейтинг</th><th>Дата договора</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for supplier in all_suppliers %}
+        <tr>
+            <td>{{ supplier.id }}</td>
+            <td>{{ supplier.name }}</td>
+            <td>{{ supplier.email }}</td>
+            <td>{{ supplier.website|default:"-" }}</td>
+            <td>{{ supplier.contact_person }}</td>
+            <td>{{ supplier.phone }}</td>
+            <td>{{ supplier.address|truncatechars:50 }}</td>
+            <td>{{ supplier.rating }}</td>
+            <td>{{ supplier.contract_date }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+
+<!-- Запросы к таблице Поставщики -->
+<h3>Запросы к поставщикам</h3>
+
+<!-- Запрос 5: Поставщики по email -->
+<form id="form_email" style="margin-bottom:10px">
+    <strong>5. Найти поставщика по email:</strong>
+    <input type="text" id="email" placeholder="Введите email или часть email" size="30">
+    <button type="button" onclick="search('email')">Найти</button>
+</form>
+<div id="result_email" class="result-block"></div>
+
+<hr>
+
+<!-- ======================= ТАБЛИЦА 2: ТОВАРЫ ======================= -->
+<h2>2. Товары</h2>
+
+<!-- Форма добавления товара -->
+<h3>Добавить товар</h3>
+<form method="post" action="/products/add/" enctype="multipart/form-data" onsubmit="submitForm(event, this)">
+    <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+    <table border="0">
+        <tr><td>Название:</td><td><input type="text" name="name" required></td></tr>
+        <tr><td>Поставщик:</td><td>
+            <select name="supplier">
+                {% for supplier in all_suppliers %}
+                <option value="{{ supplier.id }}">{{ supplier.name }}</option>
+                {% endfor %}
+            </select>
+        </td></tr>
+        <tr><td>Цена:</td><td><input type="number" step="0.01" name="price" required></td></tr>
+        <tr><td>Количество на складе:</td><td><input type="number" name="quantity" value="0"></td></tr>
+        <tr><td>Описание:</td><td><textarea name="description" rows="2" cols="30"></textarea></td></tr>
+        <tr><td>Изображение:</td><td><input type="file" name="image"></td></tr>
+        <tr><td>Спецификация:</td><td><input type="file" name="file_spec"></td></tr>
+        <tr><td>Активен:</td><td><input type="checkbox" name="is_active" checked></td></tr>
+        <tr><td></td><td><input type="submit" value="Добавить товар"></td></tr>
+    </table>
+</form>
+
+<!-- Таблица товаров -->
+<table border="1" cellpadding="5" cellspacing="0">
+    <thead><tr bgcolor="#f0f0f0"><th>ID</th><th>Название</th><th>Поставщик</th><th>Цена</th><th>Количество</th><th>Стоимость на складе</th><th>Описание</th><th>Активен</th></tr></thead>
+    <tbody>
+    {% for product in all_products %}
+        <tr>
+            <td>{{ product.id }}</td>
+            <td>{{ product.name }}</td>
+            <td>{{ product.supplier.name }}</td>
+            <td>{{ product.price|floatformat:2 }} руб.</td>
+            <td>{{ product.quantity }} шт.</td>
+            {% comment %} вычисление стоимости  {% endcomment %}
+            <td><strong>{% widthratio product.price 1 product.quantity %} руб.</strong></td> 
+            <td>{{ product.description|truncatechars:50 }}</td>
+            <td>{% if product.is_active %}да{% else %}нет{% endif %}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+
+<!-- Запросы к таблице Товары -->
+<h3>Запросы к товарам</h3>
+
+<!-- Запрос 2: Товары в ценовом диапазоне -->
+<form id="form_price" style="margin-bottom:10px">
+    <strong>2. Товары в ценовом диапазоне:</strong>
+    <input type="number" id="min_price" step="0.01" placeholder="Цена от" size="10">
+    <input type="number" id="max_price" step="0.01" placeholder="Цена до" size="10">
+    <button type="button" onclick="search('price')">Найти</button>
+</form>
+<div id="result_price" class="result-block"></div>
+
+<!-- Запрос 8: Товары по остатку -->
+<form id="form_quantity" style="margin-bottom:10px">
+    <strong>8. Товары по остатку:</strong>
+    <input type="number" id="min_quantity" placeholder="Количество от" size="10">
+    <input type="number" id="max_quantity" placeholder="Количество до" size="10">
+    <button type="button" onclick="search('quantity')">Найти</button>
+</form>
+<div id="result_quantity" class="result-block"></div>
+
+<hr>
+
+<!-- ======================= ТАБЛИЦА 3: ПОСТАВКИ ======================= -->
+<h2>3. Поставки</h2>
+
+<!-- Форма добавления поставки -->
+<!-- Форма добавления поставки -->
+<h3>Добавить поставку</h3>
+<form method="post" action="/deliveries/add/">
+    <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+    <table border="0">
+        <tr>
+            <td>Товар:</td>
+            <td>
+                <select name="product" required>
+                    {% for product in all_products %}
+                    <option value="{{ product.id }}">{{ product.name }} ({{ product.supplier.name }}) - {{ product.price }} руб.</option>
+                    {% endfor %}
+                </select>
+            </td>
+        </table>
+        <tr>
+            <td>Количество поставки:</td>
+            <td><input type="number" name="quantity_delivered" required></td>
+        </tr>
+        <tr>
+            <td>Дата поставки:</td>
+            <td><input type="date" name="delivery_date" required></td>
+        </tr>
+        <tr>
+            <td>Время поставки:</td>
+            <td><input type="time" name="delivery_time" required></td>
+        </tr>
+        <tr>
+            <td>Общая стоимость:</td>
+            <td><input type="number" step="0.01" name="total_cost" required></td>
+        </tr>
+        <tr>
+            <td>Примечания:</td>
+            <td><textarea name="notes" rows="2" cols="30"></textarea></td>
+        </tr>
+        <tr>
+            <td colspan="2"><input type="submit" value="Добавить поставку"></td>
+        </tr>
+    </table>
+</form>
+
+<!-- Таблица поставок -->
+<table border="1" cellpadding="5" cellspacing="0">
+    <thead><tr bgcolor="#f0f0f0"><th>ID</th><th>Товар</th><th>Поставщик</th><th>Количество</th><th>Дата</th><th>Время</th><th>Стоимость</th><th>Примечания</th></tr></thead>
+    <tbody>
+    {% for delivery in all_deliveries %}
+        <tr>
+            <td>{{ delivery.id }}</td>
+            <td>{{ delivery.product.name }}</td>
+            <td>{{ delivery.product.supplier.name }}</td>
+            <td>{{ delivery.quantity_delivered }} шт.</td>
+            <td>{{ delivery.delivery_date }}</td>
+            <td>{{ delivery.delivery_time|time:"H:i" }}</td>
+            <td><strong>{{ delivery.total_cost|floatformat:2 }} руб.</strong></td>
+            <td>{{ delivery.notes|default:"-"|truncatechars:50 }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+
+<!-- Запросы к таблице Поставки -->
+<h3>Запросы к поставкам</h3>
+
+<!-- Запрос 3: Поставки за дату -->
+<form id="form_delivery_date" style="margin-bottom:10px">
+    <strong>3. Поставки за дату:</strong>
+    <input type="date" id="delivery_date">
+    <button type="button" onclick="search('delivery_date')">Найти</button>
+</form>
+<div id="result_delivery_date" class="result-block"></div>
+
+<!-- Запрос 4: Поставки за период -->
+<form id="form_period" style="margin-bottom:10px">
+    <strong>4. Поставки за период:</strong>
+    <input type="date" id="start_date">
+    <input type="date" id="end_date">
+    <button type="button" onclick="search('period')">Найти</button>
+</form>
+<div id="result_period" class="result-block"></div>
+
+<!-- Запрос 7: Поставки дороже суммы -->
+<form id="form_min_cost" style="margin-bottom:10px">
+    <strong>7. Поставки дороже суммы:</strong>
+    <input type="number" id="min_cost" step="0.01" placeholder="Минимальная стоимость" size="15">
+    <button type="button" onclick="search('min_cost')">Найти</button>
+</form>
+<div id="result_min_cost" class="result-block"></div>
+
+<hr>
+
+<!-- ======================= СЛОЖНЫЕ ЗАПРОСЫ ПО НЕСКОЛЬКИМ ТАБЛИЦАМ ======================= -->
+
+
+<!-- Сложный поиск по двум полям -->
+<h3>Сложный поиск (товар И поставщик)</h3>
+<form id="form_complex" style="margin-bottom:10px">
+    <input type="text" id="complex_product_name" placeholder="Название товара" size="25">
+    <input type="text" id="complex_supplier_name" placeholder="Название поставщика" size="25">
+    <button type="button" onclick="search('complex')">Искать</button>
+    <small>(можно заполнить одно или оба поля)</small>
+</form>
+<div id="result_complex" class="result-block"></div>
+
+<hr>
+
+<h2>5. Общая статистика</h2>
+<ul>
+    <li>Всего поставщиков: {{ suppliers_count }}</li>
+    <li>Всего товаров: {{ products_count }}</li>
+    <li>Всего поставок: {{ deliveries_count }}</li>
+    <li>Общая стоимость склада: {{ total_inventory_value|floatformat:2 }} руб.</li>
+    <li>Средняя цена товара: {{ avg_product_price|floatformat:2 }} руб.</li>
+    <li>Максимальная цена товара: {{ max_product_price|floatformat:2 }} руб.</li>
+    <li>Минимальная цена товара: {{ min_product_price|floatformat:2 }} руб.</li>
+</ul>
+
+<script>
+/**
+ * submitForm(event, form)
+ * ========================
+ * Обрабатывает отправку формы добавления (поставщика или товара) через AJAX.
+ * 
+ * @param {Event} event - Событие submit, нужно для предотвращения стандартной отправки
+ * @param {HTMLFormElement} form - DOM-элемент формы, которая была отправлена
+ * 
+ * Алгоритм работы:
+ * 1. Предотвращает стандартную отправку формы (иначе страница перезагрузится)
+ * 2. Собирает данные из формы в объект FormData (поддерживает текстовые поля и файлы)
+ * 3. Отправляет POST-запрос на URL из атрибута action формы с помощью fetch()
+ * 4. Добавляет заголовок X-Requested-With для идентификации AJAX-запроса на сервере
+ * 5. При успешном ответе (success: true) показывает сообщение и перезагружает страницу
+ * 6. При ошибке показывает сообщение об ошибке, полученное от сервера
+ * 
+ * Особенности:
+ * - Используется FormData, а не JSON, чтобы поддерживать загрузку файлов (изображения, спецификации)
+ * - После успешного добавления страница перезагружается, чтобы обновить таблицы с данными
+ */
+function submitForm(event, form) {
+    event.preventDefault();  // Останавливаем стандартную отправку формы
+    let formData = new FormData(form);  // Собираем все данные из формы (включая файлы)
+    
+    fetch(form.action, {  // Отправляем на URL, указанный в action формы
+        method: 'POST',    // Метод POST для создания данных
+        body: formData,    // Тело запроса - данные формы
+        headers: {'X-Requested-With': 'XMLHttpRequest'}  // Указываем, что это AJAX-запрос
+    })
+    .then(response => response.json())  // Парсим ответ как JSON
+    .then(data => {
+        if (data.success) {  // Если сервер вернул success: true
+            alert(data.message);  // Показываем сообщение об успехе
+            location.reload();    // Перезагружаем страницу, чтобы увидеть новые данные
+        } else {
+            alert('Ошибка: ' + data.error);  // Показываем ошибку от сервера
+        }
+    })
+    .catch(error => {
+        console.error('Ошибка:', error);  // Логируем ошибки сети/консоли
+        // Можно добавить alert('Ошибка сети, попробуйте позже');
+    });
+}
+
+/**
+ * search(queryType)
+ * =================
+ * Универсальная функция для выполнения ВСЕХ поисковых запросов на странице.
+ * В зависимости от переданного типа запроса собирает параметры из соответствующих полей ввода,
+ * отправляет GET-запрос на сервер и отображает результат в нужном контейнере.
+ * 
+ * @param {string} queryType - Тип запроса. Возможные значения:
+ *   'product'            - поиск поставщиков по названию товара
+ *   'price'              - поиск товаров в ценовом диапазоне
+ *   'delivery_date'      - поиск поставок за конкретную дату
+ *   'period'             - поиск поставок за период
+ *   'email'              - поиск поставщиков по email
+ *   'supplier_analysis'  - анализ поставщика (все товары и стоимость)
+ *   'min_cost'           - поиск поставок дороже суммы
+ *   'quantity'           - поиск товаров по остатку
+ *   'delivery_by_supplier' - поставки за период с детализацией по поставщику
+ *   'supplier_rating'    - активные товары от поставщиков с рейтингом выше
+ *   'complex'            - сложный поиск (товар И/ИЛИ поставщик)
+ * 
+ * Алгоритм работы:
+ * 1. Вызывает getParams(queryType) для формирования объекта с параметрами запроса
+ * 2. Преобразует параметры в строку URL (например: ?search_price=1&min_price=10&max_price=100)
+ * 3. Отправляет GET-запрос на /ajax/search/ с этими параметрами
+ * 4. Получает JSON-ответ, содержащий поле 'html' с готовым HTML-фрагментом
+ * 5. Вызывает getResultDiv(queryType) для получения DOM-элемента-контейнера
+ * 6. Вставляет полученный HTML в контейнер, заменяя предыдущее содержимое
+ * 
+ * Почему это работает без перезагрузки страницы?
+ * - Все запросы асинхронные (fetch)
+ * - Сервер возвращает только HTML-фрагмент, а не целую страницу
+ * - JavaScript заменяет содержимое только нужного div-контейнера
+ */
+function search(queryType) {
+    // Формируем URL с параметрами: /ajax/search/?ключ=значение&ключ2=значение2
+    let url = '/ajax/search/?' + new URLSearchParams(getParams(queryType)).toString();
+    
+    fetch(url)  // Отправляем GET-запрос
+        .then(response => response.json())  // Парсим JSON-ответ
+        .then(data => {
+            let resultDiv = getResultDiv(queryType);  // Находим контейнер для результатов
+            if (resultDiv) resultDiv.innerHTML = data.html;  // Вставляем HTML от сервера
+        })
+        .catch(error => console.error('Ошибка:', error));
+}
+
+/**
+ * getParams(queryType)
+ * ====================
+ * Собирает параметры запроса из полей ввода на странице в зависимости от типа поиска.
+ * 
+ * @param {string} queryType - Тип запроса (см. search() выше)
+ * @returns {URLSearchParams} - Объект с параметрами для отправки на сервер
+ * 
+ * Принцип работы:
+ * - Для каждого типа запроса добавляет специальный флаг-идентификатор (search_product, search_price и т.д.)
+ * - Затем читает значения из соответствующих полей ввода по их ID
+ * - Если поле пустое, параметр либо не добавляется, либо добавляется с пустым значением
+ * 
+ * Пример для queryType='price':
+ *   params.append('search_price', '1')    - флаг для сервера
+ *   params.append('min_price', значение из поля #min_price)
+ *   params.append('max_price', значение из поля #max_price)
+ *   Результат: ?search_price=1&min_price=10&max_price=100
+ * 
+ * Почему нужен флаг?
+ * - Все запросы идут на один и тот же URL /ajax/search/
+ * - Сервер по флагу понимает, какой именно поиск нужно выполнить
+ */
+function getParams(queryType) {
+    const params = new URLSearchParams();
+    
+    // Запрос 1: Поставщики товара
+    if (queryType === 'product') {
+        params.append('search_product', '1');  // Флаг для сервера
+        params.append('product_name', document.getElementById('product_name').value);
+    } 
+    // Запрос 2: Товары в ценовом диапазоне
+    else if (queryType === 'price') {
+        params.append('search_price', '1');
+        params.append('min_price', document.getElementById('min_price').value);
+        params.append('max_price', document.getElementById('max_price').value);
+    } 
+    // Запрос 3: Поставки за дату
+    else if (queryType === 'delivery_date') {
+        params.append('search_delivery_date', '1');
+        params.append('delivery_date', document.getElementById('delivery_date').value);
+    } 
+    // Запрос 4: Поставки за период
+    else if (queryType === 'period') {
+        params.append('search_period', '1');
+        params.append('start_date', document.getElementById('start_date').value);
+        params.append('end_date', document.getElementById('end_date').value);
+    } 
+    // Запрос 5: Поставщики по email
+    else if (queryType === 'email') {
+        params.append('search_email', '1');
+        params.append('email', document.getElementById('email').value);
+    } 
+    // Запрос 6: Анализ поставщика
+    else if (queryType === 'supplier_analysis') {
+        params.append('analyze_supplier', '1');
+        params.append('supplier_name', document.getElementById('supplier_name').value);
+    } 
+    // Запрос 7: Поставки дороже суммы
+    else if (queryType === 'min_cost') {
+        params.append('search_min_cost', '1');
+        params.append('min_cost', document.getElementById('min_cost').value);
+    } 
+    // Запрос 8: Товары по остатку
+    else if (queryType === 'quantity') {
+        params.append('search_quantity', '1');
+        params.append('min_quantity', document.getElementById('min_quantity').value);
+        params.append('max_quantity', document.getElementById('max_quantity').value);
+    } 
+    // Доп. запрос: Поставки за период с поставщиком
+    else if (queryType === 'delivery_by_supplier') {
+        params.append('search_delivery_by_supplier', '1');
+        params.append('start_date', document.getElementById('sup_start_date').value);
+        params.append('end_date', document.getElementById('sup_end_date').value);
+    } 
+    // Доп. запрос: Товары активных поставщиков с рейтингом выше
+    else if (queryType === 'supplier_rating') {
+        params.append('search_supplier_rating', '1');
+        params.append('min_rating', document.getElementById('min_rating').value);
+    } 
+    // Сложный поиск (товар И поставщик)
+    else if (queryType === 'complex') {
+        params.append('complex_search', '1');
+        params.append('product_name', document.getElementById('complex_product_name').value);
+        params.append('supplier_name', document.getElementById('complex_supplier_name').value);
+    }
+    
+    return params;
+}
+
+/**
+ * getResultDiv(queryType)
+ * =======================
+ * Возвращает DOM-элемент (div), в который нужно вставить результаты поиска.
+ * 
+ * @param {string} queryType - Тип запроса (см. search() выше)
+ * @returns {HTMLElement|null} - DOM-элемент контейнера или null, если не найден
+ * 
+ * Принцип работы:
+ * - Каждой поисковой форме на странице соответствует свой div для результатов
+ * - Эта функция сопоставляет тип запроса с ID соответствующего div
+ * 
+ * Сопоставление типов и ID контейнеров:
+ *   'product'            → 'result_product'
+ *   'price'              → 'result_price'
+ *   'delivery_date'      → 'result_delivery_date'
+ *   'period'             → 'result_period'
+ *   'email'              → 'result_email'
+ *   'supplier_analysis'  → 'result_supplier_analysis'
+ *   'min_cost'           → 'result_min_cost'
+ *   'quantity'           → 'result_quantity'
+ *   'delivery_by_supplier' → 'result_delivery_by_supplier'
+ *   'supplier_rating'    → 'result_supplier_rating'
+ *   'complex'            → 'result_complex'
+ * 
+ * Почему это нужно?
+ * - В функции search() после получения результата нужно знать, куда его вставить
+ * - Вместо жесткого кода используем динамическое определение контейнера
+ */
+function getResultDiv(queryType) {
+    // Объект-словарь для сопоставления типов запросов и ID контейнеров
+    const map = {
+        'product': 'result_product',
+        'price': 'result_price',
+        'delivery_date': 'result_delivery_date',
+        'period': 'result_period',
+        'email': 'result_email',
+        'supplier_analysis': 'result_supplier_analysis',
+        'min_cost': 'result_min_cost',
+        'quantity': 'result_quantity',
+        'delivery_by_supplier': 'result_delivery_by_supplier',
+        'supplier_rating': 'result_supplier_rating',
+        'complex': 'result_complex'
+    };
+    
+    // Находим и возвращаем элемент по ID из словаря
+    return document.getElementById(map[queryType]);
+}
+</script>
+
+</body>
+</html>
